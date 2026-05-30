@@ -1,0 +1,46 @@
+@page "/"
+
+<PageTitle>Home</PageTitle>
+
+<div class="container py-5 text-center">
+    <div class="mb-5">
+        <h1 class="display-4 fw-bold mb-3" style="background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">🏥 Welcome to Civil Hospital</h1>
+        <p class="lead text-secondary">The state-of-the-art clinical intelligence and appointment booking platform.</p>
+    </div>
+
+    <div class="stats-grid mb-5">
+        <div class="stat-card">
+            <span class="stat-label">Active Doctors</span>
+            <span class="stat-value">24</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Specializations</span>
+            <span class="stat-value">12</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Appts Today</span>
+            <span class="stat-value">189</span>
+        </div>
+    </div>
+
+    <div class="row justify-content-center gap-4">
+        <div class="col-md-5 card p-4 text-start">
+            <h3>🔑 Clinical Portal Access</h3>
+            <p class="text-secondary">Sign in or register to schedule appointments, manage doctor rosters, view diagnostics, or access administrative tools.</p>
+            <div class="d-flex gap-3 mt-3">
+                <a href="/login" class="btn btn-primary">Login</a>
+                <a href="/register" class="btn btn-secondary">Register</a>
+            </div>
+        </div>
+        
+        <div class="col-md-5 card p-4 text-start">
+            <h3>🔬 Clinic Capabilities</h3>
+            <p class="text-secondary">Comprehensive multi-role system for Patients, Doctors, and Clinic Administrators. Built using high-performance Blazor WebAssembly.</p>
+            <ul class="text-secondary ps-3 mt-2">
+                <li>Instant Appointment Scheduling</li>
+                <li>Roster & Schedule Management</li>
+                <li>Departmental Segregation</li>
+            </ul>
+        </div>
+    </div>
+</div>

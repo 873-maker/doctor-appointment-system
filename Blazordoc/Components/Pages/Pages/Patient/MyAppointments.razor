@@ -1,0 +1,114 @@
+﻿@page "/patient/appointments"
+@inject HttpClient Http
+
+@inject AuthService AuthService
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between mb-4">
+        <h2>📋 My Appointments</h2>
+        <a href="/patient/book-appointment"
+           class="btn btn-primary">
+            + Book New
+        </a>
+    </div>
+
+    @if (appointments == null)
+    {
+        <p>Loading...</p>
+    }
+    else if (!appointments.Any())
+    {
+        <div class="alert alert-info">
+            No appointments found!
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover">
+                <thead class="table-primary">
+                    <tr>
+                        <th>#</th>
+                        <th>Doctor</th>
+                        <th>Date</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var apt in appointments)
+                    {
+                        <tr>
+                            <td>@apt.Id</td>
+                            <td>@apt.Doctor?.Name</td>
+                            <td>@apt.AppointmentDate.ToShortDateString()</td>
+                            <td>@apt.TimeSlot</td>
+                            <td>
+                                <span class="badge @GetBadgeColor(apt.Status)">
+                                    @apt.Status
+                                </span>
+                            </td>
+                            <td>
+                                @if (apt.Status == "Pending")
+                                {
+                                    <button class="btn btn-sm btn-danger"
+                                            @onclick="() => CancelAppointment(apt.Id)">
+                                        Cancel
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Appointment>? appointments;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var userId = await AuthService.GetUserId();
+        appointments = await Http
+            .GetFromJsonAsync<List<Appointment>>(
+                $"Appointment/patient/{userId}")
+            ?? new();
+    }
+
+    private async Task CancelAppointment(int id)
+    {
+        await Http.DeleteAsync($"Appointment/{id}");
+        var userId = await AuthService.GetUserId();
+        appointments = await Http
+            .GetFromJsonAsync<List<Appointment>>(
+                $"Appointment/patient/{userId}")
+            ?? new();
+    }
+
+    private string GetBadgeColor(string? status) => status switch
+    {
+        "Pending" => "bg-warning",
+        "Confirmed" => "bg-primary",
+        "Completed" => "bg-success",
+        "Cancelled" => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    public class Appointment
+    {
+        public int Id { get; set; }
+        public Doctor? Doctor { get; set; }
+        public DateTime AppointmentDate { get; set; }
+        public string? TimeSlot { get; set; }
+        public string? Status { get; set; }
+    }
+
+    public class Doctor
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+    }
+}

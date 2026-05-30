@@ -1,0 +1,183 @@
+﻿@page "/admin/departments"
+@inject HttpClient Http
+@inject AuthService AuthService
+@using System.ComponentModel.DataAnnotations
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between mb-4">
+        <h2>🏥 Manage Departments</h2>
+        <button class="btn btn-primary"
+            @onclick="ShowAddForm">
+            + Add Department
+        </button>
+    </div>
+
+    @if (showForm)
+    {
+        <div class="card shadow mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5>@(editMode ? "Edit Department" : "Add Department")</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="deptModel"
+                    OnValidSubmit="HandleSave">
+                    <DataAnnotationsValidator />
+
+                    <div class="mb-3">
+                        <label>Department Name</label>
+                        <InputText @bind-Value="deptModel.Name"
+                            class="form-control"
+                            placeholder="e.g. Cardiology" />
+                        <ValidationMessage For="@(() => deptModel.Name)" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Description</label>
+                        <InputTextArea @bind-Value="deptModel.Description"
+                            class="form-control"
+                            placeholder="Department description..." />
+                        <ValidationMessage For="@(() => deptModel.Description)" />
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(message))
+                    {
+                        <div class="alert alert-success">@message</div>
+                    }
+
+                    <button type="submit"
+                        class="btn btn-success me-2">
+                        Save
+                    </button>
+                    <button type="button"
+                        class="btn btn-secondary"
+                        @onclick="() => showForm = false">
+                        Cancel
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    @if (departments == null)
+    {
+        <p>Loading...</p>
+    }
+    else if (!departments.Any())
+    {
+        <div class="alert alert-info">No departments found!</div>
+    }
+    else
+    {
+        <table class="table table-bordered table-hover">
+            <thead class="table-info">
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Description</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var dept in departments)
+                {
+                    <tr>
+                        <td>@dept.Id</td>
+                        <td>@dept.Name</td>
+                        <td>@dept.Description</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning me-1"
+                                @onclick="() => EditDept(dept)">
+                                Edit
+                            </button>
+                            <button class="btn btn-sm btn-danger"
+                                @onclick="() => DeleteDept(dept.Id)">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private List<Department>? departments;
+    private DepartmentModel deptModel = new();
+    private bool showForm = false;
+    private bool editMode = false;
+    private string message = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDepartments();
+    }
+
+    private async Task LoadDepartments()
+    {
+        departments = await Http
+            .GetFromJsonAsync<List<Department>>("Department")
+            ?? new();
+    }
+
+    private void ShowAddForm()
+    {
+        deptModel = new();
+        editMode = false;
+        showForm = true;
+    }
+
+    private void EditDept(Department dept)
+    {
+        deptModel = new DepartmentModel
+        {
+            Id = dept.Id,
+            Name = dept.Name,
+            Description = dept.Description
+        };
+        editMode = true;
+        showForm = true;
+    }
+
+    private async Task HandleSave()
+    {
+        if (editMode)
+        {
+            await Http.PutAsJsonAsync(
+                $"Department/{deptModel.Id}", deptModel);
+            message = "Department Updated!";
+        }
+        else
+        {
+            await Http.PostAsJsonAsync(
+                "Department", deptModel);
+            message = "Department Added!";
+        }
+        await LoadDepartments();
+        await Task.Delay(1000);
+        showForm = false;
+        message = "";
+    }
+
+    private async Task DeleteDept(int id)
+    {
+        await Http.DeleteAsync($"Department/{id}");
+        await LoadDepartments();
+    }
+
+    public class Department
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+        public string? Description { get; set; }
+    }
+
+    public class DepartmentModel
+    {
+        public int Id { get; set; }
+        [Required(ErrorMessage = "Name is required")]
+        public string? Name { get; set; }
+        [Required(ErrorMessage = "Description is required")]
+        public string? Description { get; set; }
+    }
+}

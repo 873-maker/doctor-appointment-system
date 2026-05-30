@@ -1,0 +1,140 @@
+@page "/login"
+@inject HttpClient Http
+
+@inject NavigationManager Nav
+@inject AuthService AuthService
+
+
+@using System.ComponentModel.DataAnnotations
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-4">
+            <div class="card shadow">
+                <div class="card-header text-center">
+                    <h3>🏥 Civil Hospital</h3>
+                    <p class="text-muted mb-0">Secure Clinical Portal Login</p>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="loginModel" OnValidSubmit="HandleLogin">
+                        <DataAnnotationsValidator />
+
+                        <div class="mb-3">
+                            <label>Email</label>
+                            <InputText @bind-Value="loginModel.Email"
+                                class="form-control"
+                                placeholder="Enter Email" />
+                            <ValidationMessage For="@(() => loginModel.Email)" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label>Password</label>
+                            <InputText @bind-Value="loginModel.Password"
+                                type="password"
+                                class="form-control"
+                                placeholder="Enter Password" />
+                            <ValidationMessage For="@(() => loginModel.Password)" />
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(errorMessage))
+                        {
+                            <div class="alert alert-danger">@errorMessage</div>
+                        }
+
+                        @if (isLoading)
+                        {
+                            <button class="btn btn-primary w-100" disabled>
+                                Loading...
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="submit"
+                                class="btn btn-primary w-100">
+                                Login
+                            </button>
+                        }
+                    </EditForm>
+
+                    <div class="text-center mt-3">
+                        <a href="/register">Don't have account? Register</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private LoginModel loginModel = new();
+    private string errorMessage = "";
+    private bool isLoading = false;
+
+    private async Task HandleLogin()
+    {
+        isLoading = true;
+        errorMessage = "";
+
+        try
+        {
+            var response = await Http
+                .PostAsJsonAsync("Auth/login", loginModel);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content
+                    .ReadFromJsonAsync<LoginResponse>();
+
+                if (result != null)
+                {
+                    await AuthService.SaveLogin(
+                        result.Token ?? "",
+                        result.Role ?? "",
+                        result.Name ?? "",
+                        result.Id);
+
+                    if (result.Role == "Admin")
+                        Nav.NavigateTo("/admin/dashboard");
+                    else if (result.Role == "Doctor")
+                        Nav.NavigateTo("/doctor/dashboard");
+                    else
+                        Nav.NavigateTo("/patient/dashboard");
+                }
+            }
+            else
+            {
+                errorMessage = "Invalid Email or Password!";
+            }
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Unable to connect to the backend clinical server. Please ensure the DoctorAppointmentAPI is running at https://localhost:7041.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"An unexpected error occurred: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    public class LoginModel
+    {
+        [Required(ErrorMessage = "Email is required")]
+        [EmailAddress(ErrorMessage = "Invalid Email")]
+        public string? Email { get; set; }
+
+        [Required(ErrorMessage = "Password is required")]
+        public string? Password { get; set; }
+    }
+
+    public class LoginResponse
+    {
+        public string? Token { get; set; }
+        public string? Role { get; set; }
+        public string? Name { get; set; }
+        public int Id { get; set; }
+    }
+}

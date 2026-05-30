@@ -1,0 +1,175 @@
+@inject AuthService AuthService
+@inject NavigationManager Nav
+@implements IDisposable
+
+<div class="top-row ps-3 navbar navbar-light">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">
+            🏥 Civil Hospital Portal
+        </a>
+    </div>
+</div>
+
+<div class="nav-scrollable">
+    <nav class="flex-column">
+        @if (!isLoggedIn)
+        {
+            <!-- Public Access Navigation -->
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                    <i class="bi bi-house-fill"></i> Home
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="login">
+                    <i class="bi bi-box-arrow-in-right"></i> Sign In
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="register">
+                    <i class="bi bi-person-plus-fill"></i> Register
+                </NavLink>
+            </div>
+        }
+        else
+        {
+            @if (userRole == "Patient")
+            {
+                <!-- Patient Portal Navigation -->
+                <div class="nav-item px-3">
+                    <div class="text-uppercase text-muted px-2 py-1 mb-1" style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em;">Patient Portal</div>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="patient/dashboard">
+                        <i class="bi bi-grid-1x2-fill"></i> Dashboard
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="patient/book-appointment">
+                        <i class="bi bi-calendar-plus-fill"></i> Book Appointment
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="patient/appointments">
+                        <i class="bi bi-calendar2-check-fill"></i> My Appointments
+                    </NavLink>
+                </div>
+            }
+            else if (userRole == "Doctor")
+            {
+                <!-- Doctor Portal Navigation -->
+                <div class="nav-item px-3">
+                    <div class="text-uppercase text-muted px-2 py-1 mb-1" style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em;">Doctor Portal</div>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="doctor/dashboard">
+                        <i class="bi bi-grid-1x2-fill"></i> Overview
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="doctor/appointments">
+                        <i class="bi bi-calendar-check-fill"></i> Patient Roster
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="doctor/schedule">
+                        <i class="bi bi-clock-fill"></i> My Schedule
+                    </NavLink>
+                </div>
+            }
+            else if (userRole == "Admin")
+            {
+                <!-- Admin Operations Navigation -->
+                <div class="nav-item px-3">
+                    <div class="text-uppercase text-muted px-2 py-1 mb-1" style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em;">Clinical Control</div>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/dashboard">
+                        <i class="bi bi-speedometer2"></i> Executive Overview
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/doctors">
+                        <i class="bi bi-person-badge-fill"></i> Manage Doctors
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/patients">
+                        <i class="bi bi-people-fill"></i> Manage Patients
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/appointments">
+                        <i class="bi bi-calendar3"></i> All Appointments
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/departments">
+                        <i class="bi bi-building-fill-add"></i> Departments
+                    </NavLink>
+                </div>
+            }
+
+            <hr />
+            <!-- User Status & Logout -->
+            <div class="px-4 py-2 text-muted" style="font-size: 0.82rem; font-weight: 500;">
+                <div class="text-truncate text-primary" style="font-weight: 700;">@userName</div>
+                <span class="badge bg-secondary mt-1 text-uppercase" style="font-size: 0.65rem; border-radius: var(--radius-sm);">@userRole</span>
+            </div>
+            <div class="nav-item px-3 mt-2">
+                <button class="btn btn-secondary btn-sm w-100" style="border: 1px solid var(--border-color);" @onclick="HandleLogout">
+                    <i class="bi bi-box-arrow-right"></i> Sign Out
+                </button>
+            </div>
+        }
+    </nav>
+</div>
+
+@code {
+    private string userName = "";
+    private string userRole = "";
+    private bool isLoggedIn = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthService.OnAuthStateChanged += HandleAuthStateChanged;
+        await LoadUserData();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadUserData();
+    }
+
+    private async void HandleAuthStateChanged()
+    {
+        await LoadUserData();
+        StateHasChanged();
+    }
+
+    private async Task LoadUserData()
+    {
+        isLoggedIn = await AuthService.IsLoggedIn();
+        if (isLoggedIn)
+        {
+            userName = await AuthService.GetName();
+            userRole = await AuthService.GetRole();
+        }
+        else
+        {
+            userName = "";
+            userRole = "";
+        }
+    }
+
+    private async Task HandleLogout()
+    {
+        await AuthService.Logout();
+        Nav.NavigateTo("/login");
+    }
+
+    public void Dispose()
+    {
+        AuthService.OnAuthStateChanged -= HandleAuthStateChanged;
+    }
+}

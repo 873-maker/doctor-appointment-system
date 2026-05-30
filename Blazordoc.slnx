@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="../../DoctorAppointmentAPI/DoctorAppointmentAPI/DoctorAppointmentAPI/DoctorAppointmentAPI.csproj" />
+  <Project Path="Blazordoc/blazordoc.csproj" />
+</Solution>

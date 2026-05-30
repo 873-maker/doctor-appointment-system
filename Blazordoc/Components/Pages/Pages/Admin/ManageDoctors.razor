@@ -1,0 +1,240 @@
+﻿@page "/admin/doctors"
+@inject HttpClient Http
+@using System.ComponentModel.DataAnnotations
+@inject AuthService AuthService
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between mb-4">
+        <h2>👨‍⚕️ Manage Doctors</h2>
+        <button class="btn btn-primary"
+            @onclick="ShowAddForm">
+            + Add Doctor
+        </button>
+    </div>
+
+    @if (showForm)
+    {
+        <div class="card shadow mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5>@(editMode ? "Edit Doctor" : "Add Doctor")</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="doctorModel"
+                    OnValidSubmit="HandleSave">
+                    <DataAnnotationsValidator />
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label>Name</label>
+                            <InputText @bind-Value="doctorModel.Name"
+                                class="form-control" />
+                            <ValidationMessage For="@(() => doctorModel.Name)" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Specialization</label>
+                            <InputText @bind-Value="doctorModel.Specialization"
+                                class="form-control" />
+                            <ValidationMessage For="@(() => doctorModel.Specialization)" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Phone</label>
+                            <InputText @bind-Value="doctorModel.Phone"
+                                class="form-control" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Experience (Years)</label>
+                            <InputNumber @bind-Value="doctorModel.Experience"
+                                class="form-control" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Fees</label>
+                            <InputNumber @bind-Value="doctorModel.Fees"
+                                class="form-control" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Department</label>
+                            <InputSelect @bind-Value="doctorModel.DepartmentId"
+                                class="form-select">
+                                <option value="0">Select Department</option>
+                                @foreach (var dept in departments)
+                                {
+                                    <option value="@dept.Id">@dept.Name</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>User ID</label>
+                            <InputNumber @bind-Value="doctorModel.UserId"
+                                class="form-control" />
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(message))
+                    {
+                        <div class="alert alert-success">@message</div>
+                    }
+
+                    <button type="submit"
+                        class="btn btn-success me-2">
+                        Save
+                    </button>
+                    <button type="button"
+                        class="btn btn-secondary"
+                        @onclick="() => showForm = false">
+                        Cancel
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    @if (doctors == null)
+    {
+        <p>Loading...</p>
+    }
+    else
+    {
+        <table class="table table-bordered table-hover">
+            <thead class="table-primary">
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Specialization</th>
+                    <th>Department</th>
+                    <th>Phone</th>
+                    <th>Fees</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var doc in doctors)
+                {
+                    <tr>
+                        <td>@doc.Id</td>
+                        <td>@doc.Name</td>
+                        <td>@doc.Specialization</td>
+                        <td>@doc.Department?.Name</td>
+                        <td>@doc.Phone</td>
+                        <td>@doc.Fees</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning me-1"
+                                @onclick="() => EditDoctor(doc)">
+                                Edit
+                            </button>
+                            <button class="btn btn-sm btn-danger"
+                                @onclick="() => DeleteDoctor(doc.Id)">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private List<Doctor>? doctors;
+    private List<Department> departments = new();
+    private DoctorModel doctorModel = new();
+    private bool showForm = false;
+    private bool editMode = false;
+    private string message = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDoctors();
+        departments = await Http
+            .GetFromJsonAsync<List<Department>>("Department")
+            ?? new();
+    }
+
+    private async Task LoadDoctors()
+    {
+        doctors = await Http
+            .GetFromJsonAsync<List<Doctor>>("Doctor")
+            ?? new();
+    }
+
+    private void ShowAddForm()
+    {
+        doctorModel = new();
+        editMode = false;
+        showForm = true;
+    }
+
+    private void EditDoctor(Doctor doc)
+    {
+        doctorModel = new DoctorModel
+        {
+            Id = doc.Id,
+            Name = doc.Name,
+            Specialization = doc.Specialization,
+            Phone = doc.Phone,
+            Experience = doc.Experience,
+            Fees = doc.Fees,
+            DepartmentId = doc.DepartmentId,
+            UserId = doc.UserId
+        };
+        editMode = true;
+        showForm = true;
+    }
+
+    private async Task HandleSave()
+    {
+        if (editMode)
+        {
+            await Http.PutAsJsonAsync(
+                $"Doctor/{doctorModel.Id}", doctorModel);
+            message = "Doctor Updated!";
+        }
+        else
+        {
+            await Http.PostAsJsonAsync("Doctor", doctorModel);
+            message = "Doctor Added!";
+        }
+        await LoadDoctors();
+        await Task.Delay(1000);
+        showForm = false;
+        message = "";
+    }
+
+    private async Task DeleteDoctor(int id)
+    {
+        await Http.DeleteAsync($"Doctor/{id}");
+        await LoadDoctors();
+    }
+
+    public class Doctor
+    {
+        public int Id { get; set; }
+        public int UserId { get; set; }
+        public string? Name { get; set; }
+        public string? Specialization { get; set; }
+        public string? Phone { get; set; }
+        public int Experience { get; set; }
+        public decimal Fees { get; set; }
+        public int DepartmentId { get; set; }
+        public Department? Department { get; set; }
+    }
+
+    public class DoctorModel
+    {
+        public int Id { get; set; }
+        public int UserId { get; set; }
+        [Required(ErrorMessage = "Name is required")]
+        public string? Name { get; set; }
+        [Required(ErrorMessage = "Specialization is required")]
+        public string? Specialization { get; set; }
+        public string? Phone { get; set; }
+        public int Experience { get; set; }
+        public decimal Fees { get; set; }
+        public int DepartmentId { get; set; }
+    }
+
+    public class Department
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+    }
+}

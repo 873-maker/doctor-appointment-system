@@ -1,0 +1,169 @@
+@page "/patient/book-appointment"
+@inject HttpClient Http
+@inject NavigationManager Nav
+@inject AuthService AuthService
+@using System.ComponentModel.DataAnnotations
+
+
+
+<div class="container mt-4">
+    <h2 class="mb-4">📅 Book Appointment</h2>
+
+    <div class="card shadow">
+        <div class="card-body">
+            <EditForm Model="appointmentModel"
+                OnValidSubmit="HandleBook">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label>Select Department</label>
+                    <select class="form-select"
+                        @onchange="LoadDoctors">
+                        <option value="">Select Department</option>
+                        @foreach (var dept in departments)
+                        {
+                            <option value="@dept.Id">@dept.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label>Select Doctor</label>
+                    <InputSelect @bind-Value="appointmentModel.DoctorId"
+                        class="form-select">
+                        <option value="0">Select Doctor</option>
+                        @foreach (var doc in doctors)
+                        {
+                            <option value="@doc.Id">
+                                @doc.Name — @doc.Specialization
+                                (Fee: @doc.Fees)
+                            </option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="@(() => appointmentModel.DoctorId)" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Date</label>
+                    <InputDate @bind-Value="appointmentModel.AppointmentDate"
+                        class="form-control" />
+                    <ValidationMessage For="@(() => appointmentModel.AppointmentDate)" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Time Slot</label>
+                    <InputSelect @bind-Value="appointmentModel.TimeSlot"
+                        class="form-select">
+                        <option value="">Select Time</option>
+                        <option value="09:00 AM">09:00 AM</option>
+                        <option value="10:00 AM">10:00 AM</option>
+                        <option value="11:00 AM">11:00 AM</option>
+                        <option value="12:00 PM">12:00 PM</option>
+                        <option value="02:00 PM">02:00 PM</option>
+                        <option value="03:00 PM">03:00 PM</option>
+                        <option value="04:00 PM">04:00 PM</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => appointmentModel.TimeSlot)" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Notes</label>
+                    <InputTextArea @bind-Value="appointmentModel.Notes"
+                        class="form-control"
+                        placeholder="Any notes for doctor..." />
+                </div>
+
+                @if (!string.IsNullOrEmpty(message))
+                {
+                    <div class="alert alert-success">@message</div>
+                }
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger">@errorMessage</div>
+                }
+
+                <button type="submit" class="btn btn-primary">
+                    Book Appointment
+                </button>
+                <a href="/patient/dashboard"
+                    class="btn btn-secondary ms-2">
+                    Cancel
+                </a>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private AppointmentModel appointmentModel = new();
+    private List<Department> departments = new();
+    private List<Doctor> doctors = new();
+    private string message = "";
+    private string errorMessage = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        departments = await Http
+            .GetFromJsonAsync<List<Department>>("Department")
+            ?? new();
+    }
+
+    private async Task LoadDoctors(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int deptId))
+        {
+            doctors = await Http
+                .GetFromJsonAsync<List<Doctor>>(
+                    $"Doctor/department/{deptId}")
+                ?? new();
+        }
+    }
+
+    private async Task HandleBook()
+    {
+        appointmentModel.PatientId = await AuthService.GetUserId();
+        var response = await Http
+            .PostAsJsonAsync("Appointment", appointmentModel);
+
+        if (response.IsSuccessStatusCode)
+        {
+            message = "Appointment Booked Successfully!";
+            await Task.Delay(1000);
+            Nav.NavigateTo("/patient/appointments");
+        }
+        else
+        {
+            errorMessage = "This slot is already booked!";
+        }
+    }
+
+    public class AppointmentModel
+    {
+        public int PatientId { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Doctor is required")]
+        public int DoctorId { get; set; }
+
+        [Required(ErrorMessage = "Date is required")]
+        public DateTime AppointmentDate { get; set; } = DateTime.Now;
+
+        [Required(ErrorMessage = "Time slot is required")]
+        public string? TimeSlot { get; set; }
+
+        public string? Notes { get; set; }
+    }
+
+    public class Department
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+    }
+
+    public class Doctor
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+        public string? Specialization { get; set; }
+        public decimal Fees { get; set; }
+    }
+}

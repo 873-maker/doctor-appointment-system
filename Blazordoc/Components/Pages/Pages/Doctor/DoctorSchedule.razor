@@ -1,0 +1,151 @@
+﻿@page "/doctor/schedule"
+@inject HttpClient Http
+@inject AuthService AuthService
+@using System.ComponentModel.DataAnnotations
+
+<div class="container mt-4">
+    <h2 class="mb-4">🗓️ My Schedule</h2>
+
+    <div class="card shadow">
+        <div class="card-body">
+            <EditForm Model="scheduleModel"
+                OnValidSubmit="HandleSave">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label>Day</label>
+                    <InputSelect @bind-Value="scheduleModel.Day"
+                        class="form-select">
+                        <option value="">Select Day</option>
+                        <option value="Monday">Monday</option>
+                        <option value="Tuesday">Tuesday</option>
+                        <option value="Wednesday">Wednesday</option>
+                        <option value="Thursday">Thursday</option>
+                        <option value="Friday">Friday</option>
+                        <option value="Saturday">Saturday</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => scheduleModel.Day)" />
+                </div>
+
+                <div class="mb-3">
+                    <label>Start Time</label>
+                    <InputText @bind-Value="scheduleModel.StartTime"
+                        class="form-control"
+                        placeholder="e.g. 09:00 AM" />
+                    <ValidationMessage For="@(() => scheduleModel.StartTime)" />
+                </div>
+
+                <div class="mb-3">
+                    <label>End Time</label>
+                    <InputText @bind-Value="scheduleModel.EndTime"
+                        class="form-control"
+                        placeholder="e.g. 05:00 PM" />
+                    <ValidationMessage For="@(() => scheduleModel.EndTime)" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(message))
+                {
+                    <div class="alert alert-success">@message</div>
+                }
+
+                <button type="submit"
+                    class="btn btn-primary">
+                    Save Schedule
+                </button>
+            </EditForm>
+        </div>
+    </div>
+
+    @if (schedules.Any())
+    {
+        <h4 class="mt-4">My Current Schedule</h4>
+        <table class="table table-bordered mt-2">
+            <thead class="table-primary">
+                <tr>
+                    <th>Day</th>
+                    <th>Start Time</th>
+                    <th>End Time</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in schedules)
+                {
+                    <tr>
+                        <td>@s.Day</td>
+                        <td>@s.StartTime</td>
+                        <td>@s.EndTime</td>
+                        <td>
+                            <button class="btn btn-sm btn-danger"
+                                @onclick="() => DeleteSchedule(s.Id)">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private ScheduleModel scheduleModel = new();
+    private List<Schedule> schedules = new();
+    private string message = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSchedules();
+    }
+
+    private async Task LoadSchedules()
+    {
+        var userId = await AuthService.GetUserId();
+        schedules = await Http
+            .GetFromJsonAsync<List<Schedule>>(
+                $"Schedule/doctor/{userId}")
+            ?? new();
+    }
+
+    private async Task HandleSave()
+    {
+        scheduleModel.DoctorId = await AuthService.GetUserId();
+        var response = await Http
+            .PostAsJsonAsync("Schedule", scheduleModel);
+
+        if (response.IsSuccessStatusCode)
+        {
+            message = "Schedule Saved!";
+            scheduleModel = new();
+            await LoadSchedules();
+        }
+    }
+
+    private async Task DeleteSchedule(int id)
+    {
+        await Http.DeleteAsync($"Schedule/{id}");
+        await LoadSchedules();
+    }
+
+    public class ScheduleModel
+    {
+        [Required(ErrorMessage = "Day is required")]
+        public string? Day { get; set; }
+
+        [Required(ErrorMessage = "Start time is required")]
+        public string? StartTime { get; set; }
+
+        [Required(ErrorMessage = "End time is required")]
+        public string? EndTime { get; set; }
+
+        public int DoctorId { get; set; }
+    }
+
+    public class Schedule
+    {
+        public int Id { get; set; }
+        public string? Day { get; set; }
+        public string? StartTime { get; set; }
+        public string? EndTime { get; set; }
+    }
+}
